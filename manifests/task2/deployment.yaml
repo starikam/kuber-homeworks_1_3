@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-wait
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-wait
+  template:
+    metadata:
+      labels:
+        app: nginx-wait
+    spec:
+      initContainers:
+        - name: wait-for-service
+          image: busybox:1.37.0
+          command:
+            - sh
+            - -c
+            - |
+              service="nginx-wait.${POD_NAMESPACE}.svc.cluster.local"
+              until nslookup "$service" >/dev/null 2>&1; do
+                echo "Waiting for $service"
+                sleep 2
+              done
+              echo "Service DNS resolved: $service"
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+      containers:
+        - name: nginx
+          image: nginx:1.28-alpine
+          ports:
+            - name: http
+              containerPort: 80
